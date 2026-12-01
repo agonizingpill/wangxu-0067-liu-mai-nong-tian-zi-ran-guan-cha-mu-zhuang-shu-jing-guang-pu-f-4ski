@@ -11,6 +11,7 @@ def seed(conn):
     for i in range(80):
         red,nir,soil,canopy=(rng.uniform(.05,.95) for _ in range(4))
         diameter=8+18*nir-4*red+12*nir*soil+2*canopy+rng.uniform(-.4,.4)
-        examples.append((f"TREE-REF-{i:03}",red,nir,soil,canopy,diameter))
+        code=f"TREE-REF-{i:03}"
+        examples.append((code,red,nir,soil,canopy,diameter,code))
     with conn.cursor() as cursor:
-        cursor.executemany("INSERT INTO verified_diameters VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",examples)
+        cursor.executemany("INSERT INTO verified_diameters VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",examples)

@@ -16,17 +16,29 @@ def grade(value):
     return Grade.THIN if value<17 else Grade.WIDE if value>=26 else Grade.MIDDLE
 
 
-def estimate(proposal,rows):
-    x=[[row[key] for key in FEATURES] for row in rows]
+def train(rows,features=FEATURES):
+    x=[[row[key] for key in features] for row in rows]
     y=np.array([row["diameter_cm"] for row in rows])
     interactions=PolynomialFeatures(2,interaction_only=True,include_bias=False).fit(x)
     matrix=interactions.transform(x)
     scaler=StandardScaler().fit(matrix)
-    train=scaler.transform(matrix)
-    model=ElasticNet(alpha=.045,l1_ratio=.45,max_iter=4000,random_state=6711).fit(train,y)
-    vector=scaler.transform(interactions.transform([[proposal[key] for key in FEATURES]]))
-    fitted=max(.1,float(model.predict(vector)[0]))
-    detail={"terms":interactions.get_feature_names_out(FEATURES).tolist(),
-            "coefficients":model.coef_.tolist(),"training_rmse":float(np.sqrt(np.mean((model.predict(train)-y)**2))),
+    train_matrix=scaler.transform(matrix)
+    model=ElasticNet(alpha=.045,l1_ratio=.45,max_iter=4000,random_state=6711).fit(train_matrix,y)
+    detail={"features":list(features),
+            "terms":interactions.get_feature_names_out(features).tolist(),
+            "coefficients":model.coef_.tolist(),"intercept":float(model.intercept_),
+            "training_rmse":float(np.sqrt(np.mean((model.predict(train_matrix)-y)**2))),
             "training_count":len(rows)}
-    return fitted,grade(fitted),detail
+    return {"interactions":interactions,"scaler":scaler,"model":model,"detail":detail}
+
+
+def predict(fitted,proposal,features=FEATURES):
+    vector=fitted["scaler"].transform(
+        fitted["interactions"].transform([[proposal[key] for key in features]]))
+    return max(.1,float(fitted["model"].predict(vector)[0]))
+
+
+def estimate(proposal,rows,features=FEATURES):
+    fitted=train(rows,features)
+    value=predict(fitted,proposal,features)
+    return value,grade(value),fitted["detail"]
